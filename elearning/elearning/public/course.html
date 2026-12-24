@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Course - LearnHub</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar" class="navbar"></header>
+  <main class="container">
+    <a class="back-link" href="/index.html#catalog">&larr; All courses</a>
+    <div id="msg" class="msg"></div>
+    <div id="header"></div>
+    <div id="lessons"></div>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    let user = null;
+
+    // Only http(s) links are allowed as lesson videos.
+    function safeLink(url) {
+      return /^https?:\/\//i.test(url || '') ? url : null;
+    }
+
+    // Returns the 11-character YouTube id for watch/youtu.be links, otherwise null.
+    function youtubeId(url) {
+      const m = /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?(?:[^#]*&)?v=|youtu\.be\/)([\w-]{11})/i.exec(url || '');
+      return m ? m[1] : null;
+    }
+
+    function videoBlock(url) {
+      const link = safeLink(url);
+      if (!link) return '';
+      const yt = youtubeId(link);
+      const open = `<a class="btn small outline" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${icon('external', 14)} ${yt ? 'Open on YouTube' : 'Watch video'}</a>`;
+      return yt
+        ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(yt)}" title="Lesson video" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+           <div class="lesson-actions">${open}</div>`
+        : `<div class="lesson-actions">${open}</div>`;
+    }
+
+    async function load() {
+      let course;
+      try { course = await api(`/api/courses/${courseId()}`); }
+      catch (e) { document.getElementById('header').innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
+
+      document.title = `${course.title} - LearnHub`;
+      const isStudent = user && user.role === 'student';
+      const total = course.lessons.length;
+      let actions = '';
+      if (isStudent && !course.enrolled) actions = '<button class="btn light large" id="enrollBtn">Enroll in this course</button>';
+      else if (!user) actions = '<a class="btn light large" href="/login.html">Log in to enroll</a>';
+      else if (course.isOwner) actions = `<a class="btn light" href="/course-editor.html?id=${course.id}">Edit course</a>
+                                          <a class="btn ghost" href="/course-progress.html?id=${course.id}">Student progress</a>`;
+
+      document.getElementById('header').innerHTML = `
+        <div class="course-hero ${bannerClass(course.id)} banner" style="display:block;height:auto">
+          <span class="pill">${course.enrolled ? 'Enrolled' : 'Course'}</span>
+          <h1>${esc(course.title)}</h1>
+          <div class="hero-meta"><span>${icon('user', 16)} ${esc(course.instructor)}</span><span>${icon('book', 16)} ${total} lessons</span></div>
+          <p>${esc(course.description)}</p>
+          ${course.enrolled ? progressBar(course.completed.length, total) : ''}
+          <div class="actions">${actions}</div>
+        </div>`;
+
+      const enrollBtn = document.getElementById('enrollBtn');
+      if (enrollBtn) enrollBtn.addEventListener('click', async () => {
+        try { await api(`/api/enroll/${course.id}`, 'POST'); load(); }
+        catch (e) { showMsg('msg', e.message); }
+      });
+
+      const canRead = course.enrolled || course.isOwner;
+      document.getElementById('lessons').innerHTML = total === 0
+        ? '<p class="empty">This course has no lessons yet.</p>'
+        : `<div class="section-title"><h2>Lessons</h2><span class="meta">${course.enrolled ? course.completed.length + ' of ' + total + ' complete' : total + ' in total'}</span></div>` +
+          course.lessons.map((l, i) => {
+            const done = course.completed.includes(l.id);
+            const body = canRead
+              ? `<div class="lesson-text">${esc(l.content).replace(/\n/g, '<br>')}</div>
+                 ${videoBlock(l.video_url)}
+                 ${course.enrolled ? `<div class="lesson-actions"><button class="btn small ${done ? 'outline' : ''}" data-lesson="${l.id}" data-done="${done}">${done ? 'Mark as not done' : icon('check', 14) + ' Mark as complete'}</button></div>` : ''}`
+              : `<p class="lock-note">${icon('lock', 15)} Enroll to unlock this lesson.</p>`;
+            return `<div class="lesson ${done ? 'completed' : ''} ${canRead ? '' : 'locked'}">
+              <div class="lesson-num">${done ? icon('check', 18) : (canRead ? i + 1 : icon('lock', 16))}</div>
+              <div class="lesson-main"><h4>${esc(l.title)}</h4>${body}</div></div>`;
+          }).join('');
+
+      document.querySelectorAll('[data-lesson]').forEach(btn => btn.addEventListener('click', async () => {
+        const wasDone = btn.dataset.done === 'true';
+        try { await api(`/api/lessons/${btn.dataset.lesson}/complete`, wasDone ? 'DELETE' : 'POST'); load(); }
+        catch (e) { showMsg('msg', e.message); }
+      }));
+    }
+
+    initPage().then(u => { user = u; load(); });
+  </script>
+</body>
+</html>

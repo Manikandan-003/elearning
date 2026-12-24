@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign up - LearnHub</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar" class="navbar"></header>
+  <main class="auth-wrap">
+    <section class="auth-side">
+      <h1>Join LearnHub</h1>
+      <p>Create a free account as a student to learn, or as an instructor to teach.</p>
+      <ul>
+        <li>Enroll in courses in one click</li>
+        <li>Track every lesson you complete</li>
+        <li>Publish your own courses as an instructor</li>
+      </ul>
+    </section>
+    <section class="auth-form">
+      <form id="form">
+        <h2>Create your account</h2>
+        <p class="subtle">It only takes a minute.</p>
+        <div id="msg" class="msg"></div>
+        <label for="name">Full name</label>
+        <input id="name" type="text" required autocomplete="name" placeholder="Jane Smith">
+        <label for="email">Email</label>
+        <input id="email" type="email" required autocomplete="email" placeholder="you@example.com">
+        <label for="password">Password</label>
+        <input id="password" type="password" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
+        <label for="role">I am a...</label>
+        <select id="role">
+          <option value="student">Student - I want to learn</option>
+          <option value="instructor">Instructor - I want to teach</option>
+        </select>
+        <button class="btn" type="submit">Sign up</button>
+        <p class="alt">Already have an account? <a href="/login.html">Log in</a></p>
+      </form>
+    </section>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    initPage().then(user => { if (user) window.location.href = dashboardFor(user); });
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const user = await api('/api/auth/register', 'POST', {
+          name: document.getElementById('name').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+          role: document.getElementById('role').value
+        });
+        window.location.href = dashboardFor(user);
+      } catch (err) { showMsg('msg', err.message); }
+    });
+  </script>
+</body>
+</html>

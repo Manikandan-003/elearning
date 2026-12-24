@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in - LearnHub</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar" class="navbar"></header>
+  <main class="auth-wrap">
+    <section class="auth-side">
+      <h1>Welcome back</h1>
+      <p>Log in to pick up where you left off, or to manage your courses.</p>
+      <ul>
+        <li>Continue your lessons</li>
+        <li>See your progress at a glance</li>
+        <li>Manage students and courses</li>
+      </ul>
+    </section>
+    <section class="auth-form">
+      <form id="form">
+        <h2>Log in</h2>
+        <p class="subtle">Enter your details to continue.</p>
+        <div id="msg" class="msg"></div>
+        <label for="email">Email</label>
+        <input id="email" type="email" required autocomplete="email" placeholder="you@example.com">
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password" placeholder="Your password">
+        <button class="btn" type="submit">Log in</button>
+        <p class="alt">New here? <a href="/register.html">Create an account</a></p>
+        <div class="demo-box">
+          <b>Try a demo account</b> (password <code>password123</code>):<br>
+          Student <code>student@demo.com</code><br>
+          Instructor <code>instructor@demo.com</code>
+        </div>
+      </form>
+    </section>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    initPage().then(user => { if (user) window.location.href = dashboardFor(user); });
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const user = await api('/api/auth/login', 'POST', {
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        });
+        window.location.href = dashboardFor(user);
+      } catch (err) { showMsg('msg', err.message); }
+    });
+  </script>
+</body>
+</html>

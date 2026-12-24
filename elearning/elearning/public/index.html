@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LearnHub - Online Courses</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar" class="navbar"></header>
+  <main>
+    <section class="hero">
+      <h1>Learn new skills, at your own pace</h1>
+      <p>Browse courses from expert instructors, enroll in one click, and track your progress lesson by lesson.</p>
+      <div class="hero-actions" id="heroActions">
+        <a class="btn light large" href="/register.html">Get started free</a>
+        <a class="btn ghost large" href="#catalog">Browse courses</a>
+      </div>
+    </section>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="container">
+      <div class="features">
+        <div class="feature"><div class="feature-icon" data-icon="book"></div><h3>Structured lessons</h3><p>Every course is split into short lessons, with videos, you can finish in order.</p></div>
+        <div class="feature"><div class="feature-icon" data-icon="chart"></div><h3>Track your progress</h3><p>Tick off lessons and watch your progress bar fill up.</p></div>
+        <div class="feature"><div class="feature-icon" data-icon="cap"></div><h3>Teach what you know</h3><p>Instructors can publish courses and see how every student is doing.</p></div>
+      </div>
+
+      <div class="page-head" id="catalog">
+        <div>
+          <h2>All courses</h2>
+          <p class="subtle" style="margin:0">Pick a course and start learning today.</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search courses by title, topic or instructor...">
+      </div>
+      <div id="courses" class="grid"></div>
+    </div>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    let all = [];
+
+    function render(list) {
+      const box = document.getElementById('courses');
+      if (!list.length) { box.innerHTML = '<p class="empty">No courses match your search.</p>'; return; }
+      box.innerHTML = list.map(c => `
+        <div class="card">
+          ${courseBanner(c, `${c.lesson_count} lessons`)}
+          <div class="card-body">
+            <h3>${esc(c.title)}</h3>
+            <div class="card-meta"><span>${icon('user', 15)} ${esc(c.instructor)}</span></div>
+            <p>${esc(c.description)}</p>
+            <div class="actions"><a class="btn" href="/course.html?id=${c.id}">View course</a></div>
+          </div>
+        </div>`).join('');
+    }
+
+    (async () => {
+      const user = await initPage();
+      document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon, 24); });
+      if (user) document.getElementById('heroActions').innerHTML =
+        `<a class="btn light large" href="${dashboardFor(user)}">Go to my dashboard</a>
+         <a class="btn ghost large" href="#catalog">Browse courses</a>`;
+      try {
+        all = await api('/api/courses');
+        const lessons = all.reduce((n, c) => n + Number(c.lesson_count), 0);
+        const teachers = new Set(all.map(c => c.instructor)).size;
+        document.getElementById('stats').innerHTML = `
+          <div class="stat"><b>${all.length}</b><span>Courses</span></div>
+          <div class="stat"><b>${lessons}</b><span>Lessons</span></div>
+          <div class="stat"><b>${teachers}</b><span>Instructors</span></div>`;
+        if (!all.length) {
+          document.getElementById('courses').innerHTML = '<p class="empty">No courses yet. Check back soon!</p>';
+          return;
+        }
+        render(all);
+      } catch (e) {
+        document.getElementById('courses').innerHTML = `<p class="empty">${esc(e.message)}</p>`;
+      }
+      document.getElementById('search').addEventListener('input', (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        render(all.filter(c => `${c.title} ${c.description} ${c.instructor}`.toLowerCase().includes(q)));
+      });
+    })();
+  </script>
+</body>
+</html>

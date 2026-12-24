@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Learning - LearnHub</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar" class="navbar"></header>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h2 id="welcome">My learning</h2>
+        <p class="subtle" style="margin:0">Pick up where you left off.</p>
+      </div>
+      <a class="btn outline" href="/index.html#catalog">Browse more courses</a>
+    </div>
+    <div class="stats" id="stats" style="margin:0 0 24px;padding:0;justify-content:flex-start"></div>
+    <div id="courses" class="grid"></div>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    (async () => {
+      const user = await initPage('student');
+      if (!user) return;
+      document.getElementById('welcome').textContent = `Welcome back, ${user.name.split(' ')[0]}`;
+      const box = document.getElementById('courses');
+      try {
+        const courses = await api('/api/my-courses');
+        if (!courses.length) {
+          box.innerHTML = '<p class="empty">You have not enrolled in any course yet.<br><br><a class="btn" href="/index.html#catalog">Browse courses</a></p>';
+          return;
+        }
+        const finished = courses.filter(c => c.total > 0 && c.completed === c.total).length;
+        const lessons = courses.reduce((n, c) => n + Number(c.completed), 0);
+        document.getElementById('stats').innerHTML = `
+          <div class="stat"><b>${courses.length}</b><span>Enrolled courses</span></div>
+          <div class="stat"><b>${lessons}</b><span>Lessons completed</span></div>
+          <div class="stat"><b>${finished}</b><span>Courses finished</span></div>`;
+        box.innerHTML = courses.map(c => {
+          const done = c.total > 0 && c.completed === c.total;
+          return `
+          <div class="card">
+            ${courseBanner(c, done ? 'Completed' : 'In progress')}
+            <div class="card-body">
+              <h3>${esc(c.title)}</h3>
+              <div class="card-meta"><span>${icon('user', 15)} ${esc(c.instructor)}</span></div>
+              ${progressBar(c.completed, c.total)}
+              <div class="actions"><a class="btn" href="/course.html?id=${c.id}">${done ? 'Review course' : (c.completed ? 'Continue' : 'Start learning')}</a></div>
+            </div>
+          </div>`;
+        }).join('');
+      } catch (e) {
+        box.innerHTML = `<p class="empty">${esc(e.message)}</p>`;
+      }
+    })();
+  </script>
+</body>
+</html>

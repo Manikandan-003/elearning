@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Progress - LearnHub</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar" class="navbar"></header>
+  <main class="container">
+    <a class="back-link" href="/instructor-dashboard.html">&larr; Back to my courses</a>
+    <div class="page-head">
+      <div>
+        <h2 id="heading">Student progress</h2>
+        <p class="subtle" style="margin:0" id="sub"></p>
+      </div>
+    </div>
+    <div id="msg" class="msg"></div>
+    <div class="stats" id="stats" style="margin:0 0 24px;padding:0;justify-content:flex-start"></div>
+    <div id="table"></div>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    initPage('instructor').then(async (user) => {
+      if (!user) return;
+      const id = courseId();
+      try {
+        const course = await api(`/api/courses/${id}`);
+        document.getElementById('heading').textContent = course.title;
+        document.getElementById('sub').textContent = 'Student progress';
+        const data = await api(`/api/courses/${id}/progress`);
+        const finished = data.students.filter(s => data.total_lessons > 0 && s.completed === data.total_lessons).length;
+        const avg = data.students.length && data.total_lessons
+          ? Math.round(data.students.reduce((n, s) => n + s.completed / data.total_lessons, 0) / data.students.length * 100) : 0;
+        document.getElementById('stats').innerHTML = `
+          <div class="stat"><b>${data.students.length}</b><span>Students enrolled</span></div>
+          <div class="stat"><b>${avg}%</b><span>Average progress</span></div>
+          <div class="stat"><b>${finished}</b><span>Finished the course</span></div>`;
+        document.getElementById('table').innerHTML = data.students.length
+          ? `<div class="table-wrap"><table>
+               <thead><tr><th>Student</th><th>Email</th><th style="width:36%">Progress</th></tr></thead>
+               <tbody>${data.students.map(s => `
+                 <tr>
+                   <td><div class="person"><span class="avatar">${esc(initials(s.name))}</span><b>${esc(s.name)}</b></div></td>
+                   <td>${esc(s.email)}</td>
+                   <td>${progressBar(s.completed, data.total_lessons)}</td>
+                 </tr>`).join('')}</tbody>
+             </table></div>`
+          : '<p class="empty">No students have enrolled yet.</p>';
+      } catch (e) { showMsg('msg', e.message); }
+    });
+  </script>
+</body>
+</html>

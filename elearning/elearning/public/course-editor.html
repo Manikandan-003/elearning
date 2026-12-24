@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit Course - LearnHub</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar" class="navbar"></header>
+  <main class="container">
+    <a class="back-link" href="/instructor-dashboard.html">&larr; Back to my courses</a>
+    <div class="page-head"><h2>Edit course</h2></div>
+    <div id="msg" class="msg"></div>
+
+    <form id="courseForm" class="panel">
+      <h2>Course details</h2>
+      <label for="title">Title</label>
+      <input id="title" required maxlength="200">
+      <label for="description">Description</label>
+      <textarea id="description"></textarea>
+      <div style="margin-top:18px"><button class="btn" type="submit">Save details</button></div>
+    </form>
+
+    <div class="panel">
+      <h2>Lessons</h2>
+      <div id="lessons"></div>
+      <form id="lessonForm" style="border-top:1px solid var(--line);margin-top:20px;padding-top:6px">
+        <h3 id="lessonFormTitle" style="margin-top:16px">Add a lesson</h3>
+        <label for="ltitle">Lesson title</label>
+        <input id="ltitle" required maxlength="200" placeholder="e.g. Getting started">
+        <label for="lcontent">Lesson text</label>
+        <textarea id="lcontent" placeholder="Write the lesson here..."></textarea>
+        <label for="lvideo">Video link (optional, starts with https://)</label>
+        <input id="lvideo" type="url" placeholder="https://www.youtube.com/watch?v=...">
+        <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn" type="submit" id="lessonSubmit">Add lesson</button>
+          <button class="btn outline" type="button" id="lessonCancel" style="display:none">Cancel edit</button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    const id = courseId();
+    let lessons = [];
+    let editingId = null;
+
+    function resetLessonForm() {
+      editingId = null;
+      document.getElementById('lessonForm').reset();
+      document.getElementById('lessonFormTitle').textContent = 'Add a lesson';
+      document.getElementById('lessonSubmit').textContent = 'Add lesson';
+      document.getElementById('lessonCancel').style.display = 'none';
+    }
+
+    async function load() {
+      const course = await api(`/api/courses/${id}`);
+      document.getElementById('title').value = course.title;
+      document.getElementById('description').value = course.description || '';
+      lessons = course.lessons;
+      const box = document.getElementById('lessons');
+      box.innerHTML = lessons.length
+        ? lessons.map((l, i) => `
+            <div class="lesson">
+              <div class="lesson-num">${i + 1}</div>
+              <div class="lesson-main">
+                <div class="row">
+                  <h4>${esc(l.title)}</h4>
+                  <span>
+                    <button class="btn small outline" data-edit="${l.id}">Edit</button>
+                    <button class="btn small danger" data-del="${l.id}">Delete</button>
+                  </span>
+                </div>
+              </div>
+            </div>`).join('')
+        : '<p class="empty">No lessons yet. Add the first one below.</p>';
+
+      box.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => {
+        const l = lessons.find(x => String(x.id) === b.dataset.edit);
+        editingId = l.id;
+        document.getElementById('ltitle').value = l.title;
+        document.getElementById('lcontent').value = l.content || '';
+        document.getElementById('lvideo').value = l.video_url || '';
+        document.getElementById('lessonFormTitle').textContent = 'Edit lesson';
+        document.getElementById('lessonSubmit').textContent = 'Save lesson';
+        document.getElementById('lessonCancel').style.display = 'inline-flex';
+        document.getElementById('lessonForm').scrollIntoView({ behavior: 'smooth' });
+      }));
+      box.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+        if (!confirm('Delete this lesson?')) return;
+        try { await api(`/api/courses/${id}/lessons/${b.dataset.del}`, 'DELETE'); load(); }
+        catch (e) { showMsg('msg', e.message); }
+      }));
+    }
+
+    initPage('instructor').then(user => {
+      if (!user) return;
+      load().catch(e => showMsg('msg', e.message));
+
+      document.getElementById('courseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api(`/api/courses/${id}`, 'PUT', {
+            title: document.getElementById('title').value,
+            description: document.getElementById('description').value
+          });
+          showMsg('msg', 'Course details saved.', 'ok');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (err) { showMsg('msg', err.message); }
+      });
+
+      document.getElementById('lessonForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const body = {
+          title: document.getElementById('ltitle').value,
+          content: document.getElementById('lcontent').value,
+          video_url: document.getElementById('lvideo').value
+        };
+        try {
+          if (editingId) await api(`/api/courses/${id}/lessons/${editingId}`, 'PUT', body);
+          else await api(`/api/courses/${id}/lessons`, 'POST', body);
+          resetLessonForm();
+          load();
+        } catch (err) { showMsg('msg', err.message); }
+      });
+      document.getElementById('lessonCancel').addEventListener('click', resetLessonForm);
+    });
+  </script>
+</body>
+</html>
